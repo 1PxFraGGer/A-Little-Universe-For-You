@@ -7,8 +7,8 @@ Nothing is loaded from anywhere else: no analytics, no accounts, no external req
 
 Open `personal.js` in the website folder (`dist/personal.js`) in any text editor and type between the quotes:
 
-    herName: "",
-    myName: ""
+    Ayushi Sharma: "",
+    Pranjal Sharma: ""
 
 Save. Her name appears on the title screen and is written in the stars at the end. Yours signs the letter.
 Leave them empty and the site says "My Little Princess".

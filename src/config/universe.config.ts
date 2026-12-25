@@ -14,7 +14,7 @@ const personal = (typeof window !== 'undefined' && (window as any).UNIVERSE_PERS
 
 export const config = {
   // ---- people -------------------------------------------------------
-  recipientName: String(personal.herName || '').trim(),
+    recipientName: String(personal.herName || '').trim(),
   senderName: String(personal.myName || '').trim(),
   nicknames: { main: 'My Little Princess', soft: 'Baby' },
 

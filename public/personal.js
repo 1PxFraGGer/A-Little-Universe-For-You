@@ -4,6 +4,6 @@
    Leave a value as "" and the website simply says "My Little Princess".
 ------------------------------------------------------------------- */
 window.UNIVERSE_PERSONAL = {
-  herName: "",
-  myName: ""
+  herName: "Ayushi Sharma",
+  myName: "Pranjal Sharma"
 };
