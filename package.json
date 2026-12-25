@@ -1,0 +1,39 @@
+{
+  "name": "a-little-universe",
+  "version": "1.0.0",
+  "description": "A private, interactive love letter",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && vite build --mode single && node scripts/postbuild.mjs",
+    "preview": "vite preview --port 4173"
+  },
+  "dependencies": {
+    "@fontsource/bodoni-moda": "^6.0.0",
+    "@fontsource/cormorant-garamond": "^6.0.0",
+    "@fontsource/cormorant-infant": "^6.0.0",
+    "@fontsource/fraunces": "^6.0.0",
+    "@fontsource/marcellus": "^5.3.1",
+    "@fontsource/newsreader": "^5.3.1",
+    "@fontsource/petit-formal-script": "^5.3.1",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
+    "gsap": "^3.15.1",
+    "motion": "^15.0.3",
+    "postprocessing": "^6.39.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4"
+  },
+  "type": "module"
+}

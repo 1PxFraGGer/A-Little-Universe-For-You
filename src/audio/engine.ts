@@ -1,0 +1,49 @@
+import { scores, bird } from './scores'
+import { bell, heart, noise, reverb } from './instruments'
+import { config } from '../config/universe.config'
+import { stage } from '../state/stage'
+interface Track { i: number; gain: GainNode; dry: GainNode; send: GainNode; next: number; bar: number; amb: AudioNode[]; rain?: GainNode; stopAt?: number }
+class Engine {
+  ctx: AudioContext | null = null; master!: GainNode; duck!: GainNode; verb!: ConvolverNode; tracks: Track[] = []; timer = 0; heat = 0; vol = config.music.startVolume; muted = false; birds = 0; analyser!: AnalyserNode
+  async start() {
+    if (!this.ctx) {
+      const A = window.AudioContext || (window as any).webkitAudioContext; if (!A) return false
+      try { (navigator as any).audioSession && ((navigator as any).audioSession.type = 'playback') } catch { /* older iOS */ }
+      const c = (this.ctx = new A({ latencyHint: 'playback' })); this.master = c.createGain(); this.master.gain.value = 0; this.duck = c.createGain(); const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3; comp.attack.value = 0.02; comp.release.value = 0.4
+      this.verb = reverb(c); const wet = c.createGain(); wet.gain.value = 1.5; this.verb.connect(wet); wet.connect(this.duck); this.duck.connect(comp); comp.connect(this.master); this.analyser = c.createAnalyser(); this.master.connect(this.analyser); this.master.connect(c.destination)
+      document.addEventListener('visibilitychange', () => { if (document.hidden) c.suspend(); else if (!this.muted) c.resume() })
+    }
+    await this.ctx.resume(); this.setVolume(this.vol); clearInterval(this.timer); this.timer = window.setInterval(() => this.tick(), 120); return this.ctx.state === 'running'
+  }
+  setVolume(v: number) { this.vol = v; if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : v * v * 1.7, this.ctx.currentTime, 0.12) }
+  setMuted(m: boolean) { this.muted = m; this.setVolume(this.vol) }
+  /** -1 intro, 0..4 chapters */
+  play(ch: number) {
+    const c = this.ctx; if (!c) return; const i = ch + 1; if (this.tracks.some((t) => t.i === i && !t.stopAt)) return
+    const now = c.currentTime, X = config.music.crossfadeSeconds, s = scores[i]
+    for (const t of this.tracks) if (!t.stopAt) { t.gain.gain.cancelScheduledValues(now); t.gain.gain.setTargetAtTime(0, now, X / 3.2); t.stopAt = now + X * 1.6 }
+    const gain = c.createGain(), dry = c.createGain(), send = c.createGain(); gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(s.level, now + (i ? X : 1.2)); gain.connect(dry); gain.connect(send); send.gain.value = s.wet; dry.connect(this.duck); send.connect(this.verb)
+    const t: Track = { i, gain, dry, send, next: now + (i ? X * 0.35 : 0.25), bar: 0, amb: [] }; this.ambience(t, s.ambience); this.tracks.push(t); this.heat = 0
+  }
+  ambience(t: Track, kind?: string) {
+    const c = this.ctx!; const mk = (type: BiquadFilterType, f: number, q: number, g: number, pink = true) => { const n = noise(c, pink), b = c.createBiquadFilter(), v = c.createGain(); b.type = type; b.frequency.value = f; b.Q.value = q; v.gain.value = g; n.connect(b); b.connect(v); v.connect(t.gain); n.start(); t.amb.push(n); return { b, v } }
+    if (kind === 'wind') { for (const [f, r] of [[380, 0.07], [760, 0.11]]) { const w = mk('bandpass', f, 0.9, 0.05), l = c.createOscillator(), g = c.createGain(), l2 = c.createOscillator(), g2 = c.createGain(); l.frequency.value = r; g.gain.value = f * 0.4; l.connect(g); g.connect(w.b.frequency); l.start(); l2.frequency.value = r * 0.63; g2.gain.value = 0.035; l2.connect(g2); g2.connect(w.v.gain); l2.start(); t.amb.push(l, l2) } }
+    if (kind === 'night') mk('lowpass', 260, 0.3, 0.05); if (kind === 'room') mk('lowpass', 420, 0.3, 0.02)
+    if (t.i === 3) { const a = mk('highpass', 1100, 0.2, 0, false); const b = mk('bandpass', 520, 0.5, 0); t.rain = c.createGain(); (t as any).rainNodes = [a.v, b.v] }
+  }
+  tick() {
+    const c = this.ctx!; if (c.state !== 'running') return; const now = c.currentTime
+    this.tracks = this.tracks.filter((t) => { if (t.stopAt && now > t.stopAt) { t.amb.forEach((a) => { try { (a as any).stop() } catch { /* already stopped */ } }); t.gain.disconnect(); t.send.disconnect(); t.dry.disconnect(); return false } return true })
+    for (const t of this.tracks) {
+      const s = scores[t.i], b = 60 / s.bpm; if (t.next < now - 1) t.next = now + 0.1
+      while (!t.stopAt && t.next < now + 0.6) { s.bar(c, t.gain, t.next, t.bar++, b, this.heat); t.next += s.beats * b }
+      const rn = (t as any).rainNodes as GainNode[] | undefined; if (rn) { rn[0].gain.setTargetAtTime(stage.rain * 0.034, now, 0.5); rn[1].gain.setTargetAtTime(stage.rain * 0.17, now, 0.5) }
+      if (s.ambience === 'birds' && !t.stopAt && now > this.birds && stage.rain < 0.3) { bird(c, t.gain, now + 0.1, Math.floor(now * 10)); this.birds = now + 1.6 + Math.random() * 4.5 }
+    }
+    this.heat += ((stage.finale > 0 ? 0.3 + stage.finale * 0.7 : stage.heart) - this.heat) * 0.04
+  }
+  /** a little chime whenever something opens */
+  touch(ch: number, k = 0) { const c = this.ctx; if (!c || c.state !== 'running' || this.muted) return; const S = [[86, 90, 93], [83, 86, 91], [84, 89, 93], [81, 86, 89], [88, 92, 95]][Math.max(0, ch)]; const t = this.tracks.find((x) => !x.stopAt); if (t) S.forEach((m, i) => bell(c, t.gain, c.currentTime + i * 0.085, m + (k % 2 ? 0 : 0), 0.34)) }
+  beat() { const c = this.ctx, t = this.tracks.find((x) => !x.stopAt); if (c && t && !this.muted) for (let i = 0; i < 3; i++) heart(c, t.gain, c.currentTime + 0.05 + i * 0.95, 0.8) }
+}
+export const audio = new Engine()
